@@ -7044,6 +7044,14 @@ def generate_font_css(addon_package):
 
     return font_css
 
+def _backdrop_filter(px: float) -> str:
+	"""backdrop-filter value for a widget blur of ``px`` pixels.
+
+	Any blur(), even blur(0px), makes Chromium composite a backdrop pass for
+	the element on every repaint, so an unblurred widget gets ``none``.
+	"""
+	return f"blur({px:.2f}px)" if px > 0 else "none"
+
 def _hex_to_rgba(hex_str: str, alpha: float) -> str:
 	"""Converts a hex color string to an rgba string."""
 	hex_str = hex_str.lstrip('#')
@@ -7543,7 +7551,7 @@ def generate_dynamic_css(conf, include_font_css=True):
 			f"    --stats-box-border: {border} !important;",
 			f"    --stats-box-radius: {deck_stats_radius}px !important;",
 			f"    --stats-box-stroke: {deck_stats_stroke}px !important;",
-			f"    --stats-box-blur: {(deck_stats_blur / 100.0) * 20:.2f}px !important;",
+			f"    --stats-box-backdrop: {_backdrop_filter((deck_stats_blur / 100.0) * 20)} !important;",
 		]
 		for key in (
 			"in_progress", "mastered", "new", "learning", "relearning",
@@ -7650,7 +7658,7 @@ def generate_dynamic_css(conf, include_font_css=True):
 			f"    --swidget-box-border: {box_border} !important;",
 			f"    --swidget-box-radius: {sw_radius}px !important;",
 			f"    --swidget-box-stroke: {sw_stroke}px !important;",
-			f"    --swidget-box-blur: {(sw_blur / 100.0) * 20:.2f}px !important;",
+			f"    --swidget-box-backdrop: {_backdrop_filter((sw_blur / 100.0) * 20)} !important;",
 			f"    --swidget-label-color: {_sw_color(mode, 'label')} !important;",
 			f"    --swidget-value-color: {_sw_color(mode, 'value')} !important;",
 			f"    --swidget-label-size: {sw_label_size}px !important;",
@@ -7732,7 +7740,7 @@ def generate_dynamic_css(conf, include_font_css=True):
 			f"    --prepw-box-border: {box_border} !important;",
 			f"    --prepw-box-radius: {pw_radius}px !important;",
 			f"    --prepw-box-stroke: {pw_stroke}px !important;",
-			f"    --prepw-box-blur: {(pw_blur / 100.0) * 20:.2f}px !important;",
+			f"    --prepw-box-backdrop: {_backdrop_filter((pw_blur / 100.0) * 20)} !important;",
 		]
 
 	overview_light_rules.extend(_pw_rules("light"))
@@ -7789,7 +7797,7 @@ def generate_dynamic_css(conf, include_font_css=True):
 			f"    --hashiw-box-border: {box_border} !important;",
 			f"    --hashiw-box-radius: {hw_radius}px !important;",
 			f"    --hashiw-box-stroke: {hw_stroke}px !important;",
-			f"    --hashiw-box-blur: {(hw_blur / 100.0) * 20:.2f}px !important;",
+			f"    --hashiw-box-backdrop: {_backdrop_filter((hw_blur / 100.0) * 20)} !important;",
 			f"    --hashiw-card-bg: {_hw_color(mode, 'card_bg')} !important;",
 			f"    --hashiw-title-color: {_hw_color(mode, 'title')} !important;",
 			f"    --hashiw-excerpt-color: {_hw_color(mode, 'excerpt')} !important;",

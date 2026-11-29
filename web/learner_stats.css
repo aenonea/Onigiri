@@ -37,8 +37,8 @@
         background-color: var(--stats-box-bg, var(--canvas-inset, #ffffff));
         border: var(--stats-box-stroke, 1px) solid var(--stats-box-border, var(--border, #e0e0e0));
         border-radius: var(--stats-box-radius, var(--onigiri-box-effect-radius, 15px));
-        backdrop-filter: blur(var(--stats-box-blur, 0px));
-        -webkit-backdrop-filter: blur(var(--stats-box-blur, 0px));
+        backdrop-filter: var(--stats-box-backdrop, none);
+        -webkit-backdrop-filter: var(--stats-box-backdrop, none);
         padding: var(--onigiri-widget-pad);
         height: 100%;
         width: 100%;

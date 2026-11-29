@@ -29,7 +29,8 @@ class ToolWidgetStyleContractTests(unittest.TestCase):
         self.assertIn('"prep_widget_color_" + key', SCRIPT)
 
     def test_live_prep_widget_uses_its_own_css_variables(self):
-        for variable in ("bg", "border", "radius", "stroke", "blur"):
+        # The blur travels as a full backdrop-filter value ("none" when unset).
+        for variable in ("bg", "border", "radius", "stroke", "backdrop"):
             self.assertIn(f"--prepw-box-{variable}", PATCHER)
             self.assertIn(f"--prepw-box-{variable}", MENU_CSS)
 

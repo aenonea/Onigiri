@@ -2075,8 +2075,8 @@ tr.deck.drag-over-nest {
     background-color: var(--swidget-box-bg, var(--canvas-inset));
     border: var(--swidget-box-stroke, 1px) solid var(--swidget-box-border, var(--border));
     border-radius: var(--swidget-box-radius, 15px);
-    backdrop-filter: blur(var(--swidget-box-blur, 0px));
-    -webkit-backdrop-filter: blur(var(--swidget-box-blur, 0px));
+    backdrop-filter: var(--swidget-box-backdrop, none);
+    -webkit-backdrop-filter: var(--swidget-box-backdrop, none);
     position: relative;
     overflow: hidden;
     gap: 4px;
@@ -2435,8 +2435,8 @@ tr.deck.drag-over-nest {
     background-color: var(--hashiw-box-bg, var(--canvas-inset));
     border: var(--hashiw-box-stroke, 1px) solid var(--hashiw-box-border, var(--border));
     border-radius: var(--hashiw-box-radius, 15px);
-    backdrop-filter: blur(var(--hashiw-box-blur, 0px));
-    -webkit-backdrop-filter: blur(var(--hashiw-box-blur, 0px));
+    backdrop-filter: var(--hashiw-box-backdrop, none);
+    -webkit-backdrop-filter: var(--hashiw-box-backdrop, none);
 }
 
 .hashi-notes-widget .onigiri-widget-head {
@@ -2719,8 +2719,8 @@ tr.deck.drag-over-nest {
     background-color: var(--prepw-box-bg, var(--canvas-inset, #f2f2f2));
     border: var(--prepw-box-stroke, 1px) solid var(--prepw-box-border, var(--border, rgba(128, 128, 128, 0.24)));
     border-radius: var(--prepw-box-radius, 15px);
-    backdrop-filter: blur(var(--prepw-box-blur, 0px));
-    -webkit-backdrop-filter: blur(var(--prepw-box-blur, 0px));
+    backdrop-filter: var(--prepw-box-backdrop, none);
+    -webkit-backdrop-filter: var(--prepw-box-backdrop, none);
 }
 .prep-widget-empty {
     flex: 1;

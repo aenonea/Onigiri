@@ -6524,6 +6524,12 @@
     return row;
   }
 
+  // backdrop-filter for a widget blur in px. Any blur(), even blur(0px), makes
+  // Chromium composite a backdrop pass, so an unblurred widget gets none.
+  function backdropFilterValue(px, digits) {
+    return px > 0 ? "blur(" + px.toFixed(digits) + "px)" : "none";
+  }
+
   function designerGlassCardStyle(vals, isDark, opacityKey, blurKey, radiusKey, strokeKey, boxColor, borderColor) {
     const opacity = Math.max(0, Math.min(100, Number(vals[opacityKey])));
     const blur = Math.max(0, Number(vals[blurKey] || 0));
@@ -6628,7 +6634,7 @@
     widget.style.setProperty("--hashiw-box-border", borderColor);
     widget.style.setProperty("--hashiw-box-radius", radius + "px");
     widget.style.setProperty("--hashiw-box-stroke", stroke + "px");
-    widget.style.setProperty("--hashiw-box-blur", ((blur / 100) * 20).toFixed(2) + "px");
+    widget.style.setProperty("--hashiw-box-backdrop", backdropFilterValue((blur / 100) * 20, 2));
     widget.style.setProperty("--hashiw-card-bg", cardColor);
     widget.style.setProperty("--hashiw-title-color", titleColor);
     widget.style.setProperty("--hashiw-excerpt-color", excerptColor);
@@ -6748,7 +6754,7 @@
     widget.style.setProperty("--prepw-box-border", borderColor);
     widget.style.setProperty("--prepw-box-radius", radius + "px");
     widget.style.setProperty("--prepw-box-stroke", stroke + "px");
-    widget.style.setProperty("--prepw-box-blur", ((blur / 100) * 20).toFixed(1) + "px");
+    widget.style.setProperty("--prepw-box-backdrop", backdropFilterValue((blur / 100) * 20, 1));
     const head = el("div", "onigiri-widget-head");
     head.appendChild(el("h3", "", str("prep_widget_title", "Study Plans")));
     widget.appendChild(head);
@@ -7231,7 +7237,7 @@
         : swidgetColor(vals, "box_border", isDark, "#e0e0e0", "#424242"),
       "--swidget-box-radius": Math.max(0, Number(eff.radius || 0)) + "px",
       "--swidget-box-stroke": Math.max(0, Number(eff.stroke || 0)) + "px",
-      "--swidget-box-blur": ((blur / 100) * 20).toFixed(2) + "px",
+      "--swidget-box-backdrop": backdropFilterValue((blur / 100) * 20, 2),
       "--swidget-label-font": statsRoleFont("swidget_label_font", "widget_title", "small_title"),
       "--swidget-value-font": statsRoleFont("swidget_value_font", "widget_small", "main"),
       "--swidget-number-font": statsRoleFont("swidget_number_font", "widget_small", "main"),
@@ -7666,7 +7672,7 @@
       "--stats-box-bg: " + boxBg, "--stats-box-border: " + (eff.boxBorder || (isDark ? "#424242" : "#e0e0e0")),
       "--stats-box-radius: " + Math.max(0, Number(eff.radius || 0)) + "px",
       "--stats-box-stroke: " + Math.max(0, Number(eff.stroke || 0)) + "px",
-      "--stats-box-blur: " + ((blurPx / 100) * 20).toFixed(2) + "px",
+      "--stats-box-backdrop: " + backdropFilterValue((blurPx / 100) * 20, 2),
       "--stats-in-progress-color: " + inProgressColor, "--stats-mastered-color: " + masteredColor,
       "--onigiri-widget-pad: 14px"
     ].join("; ");
