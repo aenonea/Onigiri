@@ -234,11 +234,11 @@ body {
 }
 
 #onigiri-sidebar-edge-pill.is-edge-hover::before {
-    animation: onigiri-edge-pill-open 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: onigiri-edge-pill-open 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 #onigiri-sidebar-edge-pill.is-edge-horizontal.is-edge-hover::before {
-    animation: onigiri-edge-pill-open-horizontal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: onigiri-edge-pill-open-horizontal 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 #onigiri-sidebar-edge-pill.is-edge-closing {

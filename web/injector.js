@@ -850,6 +850,9 @@
         let lastSidebarOnRight = false;
         let edgeHoverTimer = null;
         let edgeToggleFrame = null;
+        // Where hovering opens the side pill: the band around the pill, three
+        // pill heights tall. Set by updateSidebarEdgeToggle on layout changes.
+        let edgeHoverArea = null;
 
         function scheduleSidebarEdgeToggle() {
             if (edgeToggleFrame !== null) return;
@@ -958,6 +961,7 @@
                 edgeHoverTimer = null;
             }
             const apply = () => {
+                edgeHoverTimer = null;
                 if (active) {
                     edgePill.classList.remove('is-edge-closing');
                     edgePill.classList.add('is-edge-hover');
@@ -1088,6 +1092,7 @@
 
         function updateSidebarEdgeToggle() {
             if (!edgeToggleBtn || !sidebarEl || !edgePill) return;
+            edgeHoverArea = null;
             const isCollapsed = sidebarEl.classList.contains('sidebar-collapsed') || edgeToggleCollapseLocked;
             if (isCollapsed) {
                 if (!edgeToggleCollapseLocked) {
@@ -1130,11 +1135,16 @@
             const edgeX = lastSidebarOnRight ? rect.left : rect.right;
             const centerX = lastSidebarOnRight ? edgeX - gap - (pillWidth / 2) : edgeX + gap + (pillWidth / 2);
             const centerY = rect.top + Math.max(24 + (pillHeight / 2), rect.height / 2);
+            const pillCenterY = Math.max(pillHeight / 2, Math.min(window.innerHeight - (pillHeight / 2), centerY));
 
             setEdgeControlPosition(
                 Math.max(pillWidth / 2, Math.min(window.innerWidth - (pillWidth / 2), centerX)),
-                Math.max(pillHeight / 2, Math.min(window.innerHeight - (pillHeight / 2), centerY))
+                pillCenterY
             );
+            // One pill height above and below the pill.
+            const hoverTop = Math.max(0, pillCenterY - pillHeight * 1.5);
+            const hoverBottom = Math.min(rect.bottom, pillCenterY + pillHeight * 1.5);
+            edgeHoverArea = { x: edgeX, top: hoverTop, bottom: hoverBottom };
             setResizeEdges([lastSidebarOnRight ? 'left' : 'right']);
             edgePill.classList.remove('is-collapsed');
             edgePill.classList.remove('is-edge-closing');
@@ -1147,8 +1157,8 @@
                 const zoneWidth = 48;
                 edgeToggleZone.style.width = `${zoneWidth}px`;
                 edgeToggleZone.style.left = `${Math.max(0, edgeX - Math.round(zoneWidth / 2))}px`;
-                edgeToggleZone.style.top = `${Math.max(0, rect.top)}px`;
-                edgeToggleZone.style.height = `${Math.max(100, rect.height)}px`;
+                edgeToggleZone.style.top = `${hoverTop}px`;
+                edgeToggleZone.style.height = `${Math.max(0, hoverBottom - hoverTop)}px`;
                 edgeToggleZone.style.cursor = 'default';
                 edgeToggleZone.style.pointerEvents = 'auto';
             }
@@ -1208,49 +1218,107 @@
         if (edgeToggleBtn && sidebarEl && edgePill) {
             updateSidebarEdgeToggle();
             const showEdgeHover = () => {
-                const shouldPrepareAnimation = !edgePill.classList.contains('is-edge-hover')
+                const hovering = edgePill.classList.contains('is-edge-hover');
+                // Already open and not about to close: nothing to change.
+                if (hovering && !edgeHoverTimer) return;
+                const shouldPrepareAnimation = !hovering
                     && !edgePill.classList.contains('is-edge-closing');
-                if (!isStackedLayout()) {
+                // Place the pill as it opens. While it stays open, resize and
+                // ResizeObserver keep it placed (scheduleSidebarEdgeToggle).
+                if (!hovering && !isStackedLayout()) {
                     updateSidebarEdgeToggle();
                 }
                 if (shouldPrepareAnimation) void edgePill.offsetWidth;
                 setEdgeHover(true);
             };
-            const edgeHoverHandler = (event) => {
+            // Brushing past the edge should not open the pill: it opens only
+            // after the pointer has stayed in its hover area this long.
+            const EDGE_HOVER_DWELL_MS = 200;
+            let edgeOpenTimer = null;
+            const cancelEdgeOpen = () => {
+                if (!edgeOpenTimer) return;
+                window.clearTimeout(edgeOpenTimer);
+                edgeOpenTimer = null;
+            };
+            const requestEdgeHover = () => {
+                // Already open: keep it open (this also cancels a pending close).
+                if (edgePill.classList.contains('is-edge-hover')) {
+                    showEdgeHover();
+                    return;
+                }
+                if (edgeOpenTimer) return;
+                edgeOpenTimer = window.setTimeout(() => {
+                    edgeOpenTimer = null;
+                    showEdgeHover();
+                }, EDGE_HOVER_DWELL_MS);
+            };
+            const hideEdgeHover = () => {
+                cancelEdgeOpen();
+                // Arm the close once instead of re-arming it on every move.
+                if (edgePill.classList.contains('is-edge-hover') && !edgeHoverTimer) {
+                    setEdgeHover(false, 180);
+                }
+            };
+            const updateEdgeHover = (event) => {
                 if (!edgePill || !sidebarEl) return;
-                if (sidebarEl.classList.contains('sidebar-collapsed')) return;
+                if (sidebarEl.classList.contains('sidebar-collapsed')) {
+                    cancelEdgeOpen();
+                    return;
+                }
                 if (edgePill.classList.contains('is-resizing')) return;
+                // The pill only takes the pointer once it is open.
                 if (edgePill.contains(event.target)) {
                     showEdgeHover();
                     return;
                 }
 
-                const rect = sidebarEl.getBoundingClientRect();
-                if (!rect.width || !rect.height) return;
                 if (isStackedLayout()) {
+                    const rect = sidebarEl.getBoundingClientRect();
+                    if (!rect.width || !rect.height) return;
                     const hit = stackedEdgeHit(event, rect);
                     if (hit) {
                         positionStackedEdgeControl(rect, hit.edges);
-                        showEdgeHover();
-                    } else if (edgePill.classList.contains('is-edge-hover')) {
-                        setEdgeHover(false, 180);
+                        requestEdgeHover();
+                    } else {
+                        hideEdgeHover();
                     }
                     return;
                 }
-                const sidebarOnRight = isSidebarOnRight();
-                const edgeX = sidebarOnRight ? rect.left : rect.right;
-                const withinY = event.clientY >= rect.top && event.clientY <= rect.bottom;
-                const nearEdge = withinY && Math.abs(event.clientX - edgeX) <= 38;
+                // Kept current by updateSidebarEdgeToggle on every layout
+                // change, so moving the pointer reads no layout at all.
+                const area = edgeHoverArea;
+                const inArea = !!area
+                    && event.clientY >= area.top && event.clientY <= area.bottom
+                    && Math.abs(event.clientX - area.x) <= 38;
 
-                if (nearEdge) {
-                    showEdgeHover();
-                } else if (edgePill.classList.contains('is-edge-hover')) {
-                    setEdgeHover(false, 180);
+                if (inArea) {
+                    requestEdgeHover();
+                } else {
+                    hideEdgeHover();
                 }
+            };
+            // mousemove can fire several times per frame and each pass
+            // measures the sidebar: handle only the latest one, once a frame.
+            let edgeHoverFrame = 0;
+            let edgeHoverEvent = null;
+            const edgeHoverHandler = (event) => {
+                edgeHoverEvent = event;
+                if (edgeHoverFrame) return;
+                edgeHoverFrame = requestAnimationFrame(() => {
+                    edgeHoverFrame = 0;
+                    const latest = edgeHoverEvent;
+                    edgeHoverEvent = null;
+                    if (latest) updateEdgeHover(latest);
+                });
             };
             edgePill.addEventListener('mouseenter', showEdgeHover);
             edgePill.addEventListener('mouseleave', () => setEdgeHover(false, 180));
             document.addEventListener('mousemove', edgeHoverHandler);
+            // Leaving the page entirely must not let a pending open fire.
+            document.documentElement.addEventListener('mouseleave', () => {
+                edgeHoverEvent = null; // drop a move still waiting for its frame
+                hideEdgeHover();
+            });
             edgeToggleBtn.addEventListener('click', () => {
                 toggleSidebar();
                 edgeToggleBtn.blur();
