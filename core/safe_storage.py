@@ -229,19 +229,36 @@ def _looks_usable(data):
     return True
 
 
+# (st_mtime_ns, st_size) of each file as this session last wrote it, keyed by
+# _pending_key(). A file that still matches is the valid JSON we wrote, so
+# rotating it to .bak needs no parse to prove it is worth keeping.
+_WRITTEN_STATS = {}
+
+
+def _file_stat(path):
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
+
+
 def _rotate_backup(path):
     """Copy the current file to ``.bak`` - but never over a better ``.bak``."""
-    if not os.path.exists(path):
+    current_stat = _file_stat(path)
+    if current_stat is None:
         return
-    try:
-        with open(path, "r", encoding="utf-8") as handle:
-            current = json.load(handle)
-    except Exception:
-        # The file on disk is already corrupt; keeping the older .bak is the
-        # whole point, so leave it alone.
-        return
-    if current is None:
-        return
+    if _WRITTEN_STATS.get(_pending_key(path)) != current_stat:
+        # Written elsewhere (another session, a sync, a manual edit): check it.
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                current = json.load(handle)
+        except Exception:
+            # The file on disk is already corrupt; keeping the older .bak is
+            # the whole point, so leave it alone.
+            return
+        if current is None:
+            return
     try:
         shutil.copy2(path, path + ".bak")
     except OSError as exc:
@@ -281,6 +298,9 @@ def atomic_write_json(path, data, mirror=True):
         print(f"Onigiri storage: failed replacing {path}: {exc}")
         _cleanup(tmp)
         return False
+    written = _file_stat(path)
+    if written is not None and data is not None:
+        _WRITTEN_STATS[_pending_key(path)] = written
 
     # The very first save has no previous file to rotate, which would leave a
     # new user with no .bak at all until their second save. Seed it.
@@ -409,6 +429,13 @@ def read_json(path, default=None, label=None, validator=None):
         except Exception:
             flush_pending(path)
 
+    # The live file is always tried first, and it is almost always fine: only
+    # build the recovery chain (snapshot listing, mirror lookup, a stat per
+    # candidate) when it is not. Saves read the file back on every answer.
+    data, ok = _try_load(path)
+    if ok and valid(data):
+        return data
+
     recoveries = [(path + ".bak", "backup file")]
     recoveries.extend((snap, "dated snapshot") for snap in _snapshots_for(path))
     mirrored = _mirror_path_for(path)
@@ -421,7 +448,7 @@ def read_json(path, default=None, label=None, validator=None):
             return os.stat(candidate[0]).st_mtime_ns
         except OSError:
             return -1
-    candidates = [(path, None)] + sorted(recoveries, key=modified, reverse=True)
+    candidates = sorted(recoveries, key=modified, reverse=True)
 
     for candidate, source in candidates:
         data, ok = _try_load(candidate)
@@ -522,12 +549,24 @@ def _file_snapshot_dir(path):
     return _snapshot_dir()
 
 
+# When each file's newest dated snapshot was taken, as last seen this session.
+# Within _SNAPSHOT_INTERVAL of it a save needs no snapshot, so it skips the
+# directory listing too.
+_LAST_SNAPSHOT_AT = {}
+
+
 def _snapshot(path):
     """Keep a small dated history, throttled so saves stay cheap."""
+    key = _pending_key(path)
+    known = _LAST_SNAPSHOT_AT.get(key)
+    if known is not None and time.time() - known < _SNAPSHOT_INTERVAL:
+        return
     existing = _snapshots_for(path)
     if existing:
         try:
-            if time.time() - os.path.getmtime(existing[0]) < _SNAPSHOT_INTERVAL:
+            newest = os.path.getmtime(existing[0])
+            _LAST_SNAPSHOT_AT[key] = newest
+            if time.time() - newest < _SNAPSHOT_INTERVAL:
                 return
         except OSError:
             pass
@@ -540,6 +579,7 @@ def _snapshot(path):
     except OSError as exc:
         print(f"Onigiri storage: could not snapshot {path}: {exc}")
         return
+    _LAST_SNAPSHOT_AT[key] = time.time()
 
     for stale in _snapshots_for(path)[_MAX_SNAPSHOTS:]:
         _cleanup(stale)
