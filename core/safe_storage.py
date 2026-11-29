@@ -314,7 +314,9 @@ def atomic_write_json(path, data, mirror=True):
         _snapshot(path)
         mirror_file(path)
     # A queued older save must never overwrite an explicit, immediate save.
-    _PENDING_WRITES.pop(_pending_key(path), None)
+    key = _pending_key(path)
+    _PENDING_WRITES.pop(key, None)
+    _FIRST_QUEUED_AT.pop(key, None)
     return True
 
 
@@ -323,8 +325,15 @@ def atomic_write_json(path, data, mirror=True):
 # files three times per review; coalescing those into one write a moment later
 # keeps the reviewer responsive without giving up the atomic write itself.
 _PENDING_WRITES = {}
-_SCHEDULED_PATHS = set()
-_DEFAULT_WRITE_DELAY_MS = 1500
+# A queued file is written once saves to it pause for _DEFAULT_WRITE_DELAY_MS,
+# and never later than _MAX_WRITE_DELAY_MS after its first unwritten change.
+# At a card every few seconds a fixed short delay still wrote about once per
+# card; this writes about every 30 s while reviewing, and flush_pending() runs
+# on screen changes, profile close and before syncs.
+_DEFAULT_WRITE_DELAY_MS = 5000
+_MAX_WRITE_DELAY_MS = 30000
+_FIRST_QUEUED_AT = {}  # key -> time.monotonic() of the oldest unwritten change
+_WRITE_GENERATION = {}  # key -> id of the timer that may write it
 
 
 def _pending_key(path):
@@ -343,21 +352,23 @@ def schedule_write_json(path, data, delay_ms=_DEFAULT_WRITE_DELAY_MS):
     key = _pending_key(path)
     _PENDING_WRITES[key] = (path, copy.deepcopy(data))
 
-    if key in _SCHEDULED_PATHS:
-        return True
-    _SCHEDULED_PATHS.add(key)
+    now = time.monotonic()
+    first = _FIRST_QUEUED_AT.setdefault(key, now)
+    deadline_ms = max(0.0, (first - now) * 1000 + _MAX_WRITE_DELAY_MS)
+    # Each save restarts the wait; an older timer finds itself superseded.
+    generation = _WRITE_GENERATION.get(key, 0) + 1
+    _WRITE_GENERATION[key] = generation
 
     def run():
-        _SCHEDULED_PATHS.discard(key)
-        flush_pending(path)
+        if _WRITE_GENERATION.get(key) == generation:
+            flush_pending(path)
 
     try:
         from aqt import mw
 
-        mw.progress.single_shot(int(delay_ms), run, False)
+        mw.progress.single_shot(int(min(delay_ms, deadline_ms)), run, False)
     except Exception:
         # No Qt loop (tests, headless tools): fall back to writing right away.
-        _SCHEDULED_PATHS.discard(key)
         return flush_pending(path)
     return True
 
